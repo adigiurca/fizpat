@@ -1,5 +1,5 @@
 // Cache pentru folosire offline. Schimbă VERSION când modifici fișierele.
-const VERSION = 'fizpat-lp-v1';
+const VERSION = 'fizpat-lp-v2';
 const CORE = ['./', 'index.html', 'data.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -1,14 +1,14 @@
 # Fizpat LP — grile
 
-Aplicație de învățat pentru lucrările practice de **Fiziopatologie** (Medicină Dentară, anul II, UMFT), în stilul testelor de pe Wayground.
+Aplicație de învățat pentru lucrările practice de **Fiziopatologie** (Medicină Dentară, anul II, UMFT), în stilul testelor de pe Wayground: LP4 seria eritrocitară, LP5 seria leucocitară, LP6 hemostaza, LP8 diabetul zaharat.
 
-- **Grile:** 233 de întrebări CS/CM, mai ales cazuri cu valori de interpretat, cu timp pe întrebare și explicații.
-- **Fișe:** 169 de carduri cu valori normale, praguri și formule, pe capitole (carduri sau listă).
+- **Grile:** 172 de întrebări CS/CM: grilele și cazurile din carte plus întrebări noi pe valorile din LP, cu timp pe întrebare și explicații.
+- **Fișe:** 96 de carduri cu valori normale, praguri și interpretări, pe LP (carduri sau listă).
 - **Greșeli:** întrebările greșite rămân de exersat până le nimerești de 2 ori la rând.
 - **Focus și pauze:** cronometru 25/5 (sau 45/10, 50/10), pornește singur, cu ecran de pauză.
 - Merge offline și se poate instala pe telefon („Adaugă pe ecranul principal”).
 
-Conținutul e după *Îndreptar practic de fiziopatologie clinică* (Disciplina de Fiziopatologie, UMFT). Dacă materialele de pe Moodle au alte praguri, au prioritate cele de acolo.
+Conținutul e după cartea de lucrări practice de Fiziopatologie pentru Medicină Dentară; valorile normale sunt cele din LP-uri.
 
 ## Publicare pe GitHub Pages
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fizpat LP — grile</title>
-<meta name="claude:search" content="Aplicație de învățat fiziopatologie pentru lucrările practice: grile cu alegere unică și multiplă, cu timp pe întrebare, în stilul unui test Wayground/Quizizz. Are fișe cu valori normale, recapitularea greșelilor și un cronometru de focus care pornește pauzele automat. Plăci colorate numerotate 1–5 pe fundal bleumarin.">
+<meta name="claude:search" content="Aplicație de învățat fiziopatologie pentru LP-urile de anemii, leucocite, hemostază și diabet: grile cu alegere unică și multiplă, cu timp pe întrebare, în stilul unui test Wayground/Quizizz. Are fișe cu valori normale, recapitularea greșelilor și un cronometru de focus care pornește pauzele automat. Plăci colorate numerotate 1–5 pe fundal bleumarin.">
 <meta name="theme-color" content="#0f1730">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -70,8 +70,11 @@ h1,h2{line-height:1.1;text-wrap:balance;margin:0}
 @media(max-width:860px){.setup{grid-template-columns:minmax(0,1fr)}}
 .setup h1{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.chip{background:var(--chip);border:2px solid transparent;border-radius:12px;padding:8px 12px;min-height:44px;text-align:left;display:flex;gap:8px;align-items:center}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+@media(max-width:520px){.chips{grid-template-columns:minmax(0,1fr)}}
+.chip{background:var(--chip);border:2px solid transparent;border-radius:14px;padding:14px 16px;min-height:112px;text-align:left;display:flex;flex-direction:column;gap:6px;justify-content:space-between}
+.chip b{font-size:18px;line-height:1.25}.chip .meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.chip .bar{height:6px;border-radius:9px;background:#0a1022;overflow:hidden}.chip .bar i{display:block;height:100%;background:var(--acc)}
 .chip small{color:var(--mute);font-size:13px}
 .chip[aria-pressed=true]{border-color:var(--tile1);background:#1e4a5a}
 .chip .x{color:var(--bad);font-size:13px}
@@ -91,7 +94,7 @@ h1,h2{line-height:1.1;text-wrap:balance;margin:0}
   <div class="setup">
     <div class="card">
       <h1>Rundă de grile</h1>
-      <p class="mute" style="margin:0">Bifează LP-urile pe care le-ați făcut. Întrebările sunt cazuri cu valori de interpretat, ca la test.</p>
+      <p class="mute" style="margin:0">Alege LP-urile. Sunt grilele din carte, cazurile clinice și întrebări noi pe valorile din LP.</p>
       <div class="row" style="margin-top:12px"><button class="ghost" id="allOn">Toate</button><button class="ghost" id="allOff">Niciunul</button></div>
       <div class="chips" id="chips"></div>
     </div>
@@ -108,7 +111,7 @@ h1,h2{line-height:1.1;text-wrap:balance;margin:0}
       <div id="prog"></div>
     </div>
   </div>
-  <p class="note">Conținut după <em>Îndreptar practic de fiziopatologie clinică</em> (Disciplina de Fiziopatologie, UMFT). Dacă pe Moodle aveți alte praguri, ele au prioritate.</p>
+  <p class="note">Conținut după cartea de lucrări practice de Fiziopatologie, Medicină Dentară: LP4 seria eritrocitară, LP5 seria leucocitară, LP6 hemostaza, LP8 diabetul zaharat. Valorile normale sunt cele din LP-uri.</p>
 </section>
 
 <style>
@@ -237,9 +240,11 @@ td:first-child{width:38%}
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const KEY = 'fizpat-lp-v1';
+const KEY = 'fizpat-lp-v2';
 let S = {sel: TOPICS.map(t => t[0]), n: 20, t: 45, k: 'all', w: {}, r: {}, pace: 0, cardsTopic: 'all'};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+S.sel = S.sel.filter(id => TOPICS.some(t => t[0] === id)); if (!S.sel.length) S.sel = TOPICS.map(t => t[0]);
+if (S.cardsTopic !== 'all' && !TOPICS.some(t => t[0] === S.cardsTopic)) S.cardsTopic = 'all';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const hash = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 Q.forEach(x => x.id = x.t + '.' + hash(x.q));
@@ -267,7 +272,8 @@ function seg(id, key, cast) {
 function renderSetup() {
   $('#chips').innerHTML = TOPICS.map(([id, n]) => {
     const all = Q.filter(x => x.t === id), w = all.filter(x => S.w[x.id]).length;
-    return `<button class="chip" data-id="${id}" aria-pressed="${S.sel.includes(id)}">${esc(n)} <small>${all.length}</small>${w ? `<span class="x">· ${w} greșite</span>` : ''}</button>`;
+    const seen = all.filter(x => S.r[x.id] || S.w[x.id]).length, pct = all.length ? Math.round(seen / all.length * 100) : 0;
+    return `<button class="chip" data-id="${id}" aria-pressed="${S.sel.includes(id)}"><b>${esc(n)}</b><span class="meta"><span>${all.length} întrebări · ${C.filter(c => c.t === id).length} fișe</span>${w ? `<span class="x">${w} de recapitulat</span>` : ''}</span><span class="bar" title="Văzute ${seen}/${all.length}"><i style="width:${pct}%"></i></span></button>`;
   }).join('');
   $$('#chips .chip').forEach(b => b.onclick = () => { const id = b.dataset.id; S.sel = S.sel.includes(id) ? S.sel.filter(x => x !== id) : [...S.sel, id]; save(); renderSetup(); });
   seg('#segN', 'n', Number); seg('#segT', 't', Number); seg('#segK', 'k', String);
