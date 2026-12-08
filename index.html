@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fizpat LP — grile</title>
+<meta name="claude:search" content="Aplicație de învățat fiziopatologie pentru lucrările practice: grile cu alegere unică și multiplă, cu timp pe întrebare, în stilul unui test Wayground/Quizizz. Are fișe cu valori normale, recapitularea greșelilor și un cronometru de focus care pornește pauzele automat. Plăci colorate numerotate 1–5 pe fundal bleumarin.">
+<meta name="theme-color" content="#0f1730">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fizpat LP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un joc de test calm și concentrat — fără zgomot, doar întrebarea și cele 5 plăci.
+   IDEA: ecranul unui test Wayground: panou bleumarin cu întrebarea, contor „2 / 20”, plăci turcoaz numerotate.
+   PICTURE: placa de răspuns e imaginea — mare, tactilă, cu număr în colț; timerul e o bară care se scurge.
+   COLOUR and TYPE: noapte bleumarin #121a33, plăci turcoaz→albastru, accent galben pentru contor; Quicksand rotunjit.
+   LAYOUT: bară de sus (filă + cronometru focus), apoi ecranul activ; pe telefon plăcile devin listă. */
+:root{color-scheme:dark;--bg:#0f1730;--bg2:#17213f;--panel:#1b2648;--ink:#f3f6ff;--mute:#a9b4d6;--line:#2c3a66;--tile1:#4fa9b3;--tile2:#2a5590;--acc:#ffc94a;--ok:#2fbf71;--bad:#ef5a6f;--chip:#24305a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1f2c57 0%,var(--bg) 60%) fixed;color:var(--ink);font:600 16px/1.5 Quicksand,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,12px)}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0}
+.mute{color:var(--mute)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:rgba(15,23,48,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+.brand{font-weight:700;font-size:19px;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 4px rgba(239,90,111,.25)}
+.tabs{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:999px}
+.tabs button{padding:8px 14px;border-radius:999px;min-height:40px;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:#16203f}
+.focus{display:flex;align-items:center;gap:6px;background:var(--chip);border-radius:999px;padding:4px 4px 4px 12px;min-height:44px}
+.focus b{font-variant-numeric:tabular-nums;min-width:4.6ch}
+.focus .ph{font-size:13px;color:var(--mute)}
+.focus button{width:36px;height:36px;border-radius:50%;background:#33427a}
+.focus.brk{background:#204a3a}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><i></i>Fizpat · LP</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="setup" aria-selected="true">Grile</button>
+    <button role="tab" data-v="cards" aria-selected="false">Fișe</button>
+    <button role="tab" data-v="wrong" aria-selected="false">Greșeli <span id="wrongN"></span></button>
+  </nav>
+  <div class="focus" id="focus" title="Cronometru de focus: pornește singur când începi să înveți">
+    <span class="ph" id="fPh">Focus</span><b id="fTime">25:00</b>
+    <button id="fToggle" aria-label="Pornește sau oprește cronometrul">▶</button>
+    <button id="fSet" aria-label="Setări pauze">⚙</button>
+  </div>
+</div></header>
+
+<style>
+.view{padding:clamp(18px,3vw,36px) 0 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.4vw,26px)}
+.setup{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.setup{grid-template-columns:minmax(0,1fr)}}
+.setup h1{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{background:var(--chip);border:2px solid transparent;border-radius:12px;padding:8px 12px;min-height:44px;text-align:left;display:flex;gap:8px;align-items:center}
+.chip small{color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--tile1);background:#1e4a5a}
+.chip .x{color:var(--bad);font-size:13px}
+.lbl{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:var(--chip);border-radius:10px;padding:8px 14px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#16203f}
+.go{display:block;width:100%;margin-top:20px;background:linear-gradient(180deg,#ffd76a,#f2b636);color:#2a1d00;font-weight:700;font-size:19px;border-radius:14px;min-height:56px;box-shadow:0 5px 0 #b9841a}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #b9841a}
+.ghost{background:var(--chip);border-radius:10px;padding:8px 14px;min-height:44px}
+.stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);gap:10px}
+.stat:last-child{border:0}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+</style>
+<main class="wrap">
+<section class="view" id="v-setup">
+  <div class="setup">
+    <div class="card">
+      <h1>Rundă de grile</h1>
+      <p class="mute" style="margin:0">Bifează LP-urile pe care le-ați făcut. Întrebările sunt cazuri cu valori de interpretat, ca la test.</p>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="allOn">Toate</button><button class="ghost" id="allOff">Niciunul</button></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card">
+      <div class="lbl">Câte întrebări</div>
+      <div class="seg" id="segN"><button data-v="10">10</button><button data-v="20">20</button><button data-v="40">40</button><button data-v="999">Toate</button></div>
+      <div class="lbl">Timp pe întrebare</div>
+      <div class="seg" id="segT"><button data-v="0">Fără</button><button data-v="30">30 s</button><button data-v="45">45 s</button><button data-v="60">60 s</button></div>
+      <div class="lbl">Tip</div>
+      <div class="seg" id="segK"><button data-v="all">Toate</button><button data-v="cs">Doar CS</button><button data-v="cm">Doar CM</button></div>
+      <button class="go" id="start">Începe</button>
+      <p class="note" id="pool"></p>
+      <div class="lbl" style="margin-top:20px">Progresul tău</div>
+      <div id="prog"></div>
+    </div>
+  </div>
+  <p class="note">Conținut după <em>Îndreptar practic de fiziopatologie clinică</em> (Disciplina de Fiziopatologie, UMFT). Dacă pe Moodle aveți alte praguri, ele au prioritate.</p>
+</section>
+
+<style>
+.qtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.pill{background:#0a1022;color:var(--acc);border-radius:999px;padding:4px 16px;font-size:18px;font-variant-numeric:tabular-nums}
+.score{color:var(--mute);font-size:14px}
+.tbar{height:8px;background:#0a1022;border-radius:99px;overflow:hidden;margin-bottom:12px}
+.tbar i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;transition:transform .2s linear}
+.qpanel{background:linear-gradient(180deg,#22305a,#18223f);border-radius:18px;min-height:clamp(160px,26vh,300px);display:grid;place-items:center;padding:clamp(18px,3vw,40px);text-align:center;position:relative}
+.qpanel .tag{position:absolute;top:12px;left:14px;font-size:12px;color:var(--mute)}
+.qtext{font-size:clamp(19px,2.3vw,28px);line-height:1.35;max-width:62ch;text-wrap:balance}
+.hint{margin:16px auto 12px;width:max-content;max-width:100%;background:rgba(255,255,255,.16);border-radius:999px;padding:6px 16px;font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.tile{position:relative;min-height:clamp(120px,22vh,220px);border-radius:14px;background:linear-gradient(180deg,var(--tile1),var(--tile2));box-shadow:0 6px 0 #142a4d,inset 0 2px 0 rgba(255,255,255,.25);padding:34px 12px 14px;font-size:clamp(16px,1.5vw,20px);line-height:1.3;display:grid;place-items:center;text-align:center;transition:transform .12s,filter .12s}
+.tile:hover{filter:brightness(1.08)}
+.tile .n{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.45);display:grid;place-items:center;font-size:14px;background:rgba(0,0,0,.12)}
+.tile[aria-pressed=true]{transform:translateY(-4px);box-shadow:0 0 0 4px var(--acc),0 10px 0 #142a4d}
+.tile[aria-pressed=true] .n{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.tile.ok{background:linear-gradient(180deg,#38c983,#1f8a55);box-shadow:0 6px 0 #135c38}
+.tile.bad{background:linear-gradient(180deg,#f17384,#b8364b);box-shadow:0 6px 0 #7c2030}
+.tile.miss{box-shadow:0 0 0 4px var(--ok),0 6px 0 #142a4d}
+.tile.dim{filter:saturate(.3) brightness(.7)}
+.tile:disabled{cursor:default}
+@media(max-width:900px){.tiles{grid-template-columns:minmax(0,1fr)}.tile{min-height:60px;padding:12px 50px 12px 16px;text-align:left;place-items:center start}.tile .n{top:50%;transform:translateY(-50%);right:12px}}
+.act{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{background:var(--ink);color:#16203f;border-radius:12px;padding:10px 22px;min-height:48px;font-weight:700}
+.btn.sec{background:var(--chip);color:var(--ink)}
+.fb{margin-top:16px;border-radius:14px;padding:14px 18px;background:var(--panel);border:1px solid var(--line)}
+.fb b.ok{color:var(--ok)}.fb b.bad{color:var(--bad)}
+</style>
+<section class="view hide" id="v-quiz">
+  <div class="qtop"><button class="btn sec" id="quit">✕ Ieși</button><span class="pill" id="qCount">1 / 20</span><span class="score" id="qScore">0 corecte</span></div>
+  <div class="tbar" id="tbar"><i id="tfill"></i></div>
+  <div class="qpanel"><span class="tag" id="qTag"></span><div class="qtext" id="qText"></div></div>
+  <div class="hint" id="qHint"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="fb hide" id="fb"></div>
+  <div class="act"><button class="btn" id="submit">Trimite</button><button class="btn hide" id="next">Următoarea →</button></div>
+</section>
+
+<style>
+.res h1{font-size:clamp(32px,5vw,52px)}
+.big{font-size:clamp(56px,10vw,96px);color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}
+.rev{margin-top:14px;display:grid;gap:10px}
+.rev .card p{margin:6px 0 0}
+.rev .ans{color:var(--ok)}
+</style>
+<section class="view hide res" id="v-res">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h1 id="rTitle">Gata runda</h1><p class="mute" id="rSub" style="margin:6px 0 0"></p></div>
+      <div class="big" id="rPct">0%</div>
+    </div>
+    <div class="act" style="justify-content:flex-start"><button class="btn" id="rRetry">Reia greșelile din rundă</button><button class="btn sec" id="rNew">Rundă nouă</button></div>
+  </div>
+  <div class="rev" id="rList"></div>
+</section>
+
+<style>
+.fl{max-width:760px;margin:0 auto}
+.flip{perspective:1200px;margin:16px 0}
+.fcard{position:relative;min-height:260px;transform-style:preserve-3d;transition:transform .45s;cursor:pointer}
+.fcard.on{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:20px;display:grid;place-items:center;text-align:center;padding:28px;font-size:clamp(20px,2.6vw,28px);line-height:1.35}
+.front{background:linear-gradient(180deg,#22305a,#18223f);border:1px solid var(--line)}
+.back{background:linear-gradient(180deg,var(--tile1),var(--tile2));transform:rotateY(180deg);font-size:clamp(17px,2vw,22px)}
+.face small{position:absolute;top:14px;left:16px;font-size:12px;color:var(--mute)}
+.back small{color:#dff}
+select{font:inherit;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font-size:16px;max-width:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td:first-child{width:38%}
+@media(max-width:600px){table{font-size:14px}td:first-child{width:auto}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{border:0;padding:2px 0}}
+</style>
+<section class="view hide" id="v-cards">
+  <div class="fl">
+    <div class="row" style="justify-content:space-between">
+      <select id="cTopic" aria-label="Capitol"></select>
+      <div class="seg" id="cMode"><button data-v="flip" aria-pressed="true">Carduri</button><button data-v="list" aria-pressed="false">Listă</button></div>
+    </div>
+    <div id="cFlipBox">
+      <div class="flip"><div class="fcard" id="fcard" tabindex="0" role="button" aria-label="Întoarce cardul"><div class="face front"><small id="cMeta"></small><span id="cF"></span></div><div class="face back"><small>Răspuns</small><span id="cB"></span></div></div></div>
+      <div class="row" style="justify-content:center"><button class="btn sec" id="cNo">✗ Nu știu</button><button class="btn" id="cYes">✓ Știu</button></div>
+      <p class="note" style="text-align:center">Atinge cardul ca să-l întorci. „Nu știu” îl aduce iar mai târziu. Tastatură: spațiu, ← →.</p>
+    </div>
+    <div id="cListBox" class="hide card" style="margin-top:16px"><table class="stack"><thead><tr><th>Ce</th><th>Valoare / regulă</th></tr></thead><tbody id="cTable"></tbody></table></div>
+  </div>
+</section>
+
+<section class="view hide" id="v-wrong">
+  <div class="card" style="max-width:760px;margin:0 auto">
+    <h1 style="font-size:clamp(28px,4vw,40px)">Greșelile tale</h1>
+    <p class="mute">Fiecare întrebare greșită rămâne aici până o nimerești de 2 ori la rând.</p>
+    <div id="wList"></div>
+    <div class="act" style="justify-content:flex-start"><button class="btn" id="wGo">Exersează doar greșelile</button><button class="btn sec" id="wReset">Șterge tot progresul</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:rgba(8,14,30,.92);display:grid;place-items:center;padding:20px}
+.ovc{max-width:520px;width:100%;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px 24px}
+.ovc h2{font-size:clamp(28px,4vw,40px)}
+.ring{font-size:clamp(56px,12vw,84px);font-variant-numeric:tabular-nums;color:#7fe0b0;margin:10px 0}
+.tip{font-size:18px;margin:6px 0 18px}
+.opts{display:grid;gap:8px;text-align:left}
+.opts button{background:var(--chip);border-radius:12px;padding:12px 16px;min-height:48px;text-align:left}
+.opts button[aria-pressed=true]{background:var(--ink);color:#16203f}
+</style>
+<div class="ov hide" id="ovBreak" role="dialog" aria-modal="true" aria-labelledby="bT">
+  <div class="ovc"><h2 id="bT">Pauză</h2><div class="ring" id="bTime">5:00</div><p class="tip" id="bTip"></p>
+  <div class="act" style="justify-content:center"><button class="btn sec" id="bSkip">Sar peste pauză</button></div></div>
+</div>
+<div class="ov hide" id="ovBack" role="dialog" aria-modal="true">
+  <div class="ovc"><h2>Gata pauza</h2><p class="tip">Încă o sesiune de focus. Continui de unde ai rămas.</p><button class="go" id="bBack">Înapoi la învățat</button></div>
+</div>
+<div class="ov hide" id="ovSet" role="dialog" aria-modal="true" aria-labelledby="sT">
+  <div class="ovc"><h2 id="sT" style="font-size:28px">Ritm focus / pauză</h2><p class="mute">Cronometrul pornește singur când începi o rundă sau fișele. După 4 sesiuni vine o pauză lungă.</p>
+  <div class="opts" id="setOpts"></div>
+  <div class="act" style="justify-content:center"><button class="btn" id="setOk">Gata</button></div></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const KEY = 'fizpat-lp-v1';
+let S = {sel: TOPICS.map(t => t[0]), n: 20, t: 45, k: 'all', w: {}, r: {}, pace: 0, cardsTopic: 'all'};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const hash = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+Q.forEach(x => x.id = x.t + '.' + hash(x.q));
+const cap = s => /^[a-zăâîșț][a-zăâîșț ]/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
+const tName = id => (TOPICS.find(t => t[0] === id) || [, ''])[1];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- navigare ---------- */
+function show(v) {
+  $$('.view').forEach(x => x.classList.toggle('hide', x.id !== 'v-' + v));
+  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v || (v === 'quiz' || v === 'res') && b.dataset.v === 'setup'));
+  if (v === 'setup') renderSetup(); if (v === 'wrong') renderWrong(); if (v === 'cards') renderCards();
+  window.scrollTo(0, 0);
+}
+$$('.tabs button').forEach(b => b.onclick = () => { if (!$('#v-quiz').classList.contains('hide') && !confirmLeave()) return; stopQTimer(); show(b.dataset.v); });
+function confirmLeave() { return true; }
+
+/* ---------- setup ---------- */
+function pool() {
+  return Q.filter(x => S.sel.includes(x.t) && (S.k === 'all' || (S.k === 'cs') === (x.a.length === 1)));
+}
+function seg(id, key, cast) {
+  $$(id + ' button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v) === String(S[key])); b.onclick = () => { S[key] = cast(b.dataset.v); save(); renderSetup(); }; });
+}
+function renderSetup() {
+  $('#chips').innerHTML = TOPICS.map(([id, n]) => {
+    const all = Q.filter(x => x.t === id), w = all.filter(x => S.w[x.id]).length;
+    return `<button class="chip" data-id="${id}" aria-pressed="${S.sel.includes(id)}">${esc(n)} <small>${all.length}</small>${w ? `<span class="x">· ${w} greșite</span>` : ''}</button>`;
+  }).join('');
+  $$('#chips .chip').forEach(b => b.onclick = () => { const id = b.dataset.id; S.sel = S.sel.includes(id) ? S.sel.filter(x => x !== id) : [...S.sel, id]; save(); renderSetup(); });
+  seg('#segN', 'n', Number); seg('#segT', 't', Number); seg('#segK', 'k', String);
+  const p = pool().length;
+  $('#pool').textContent = p ? `${p} întrebări disponibile în selecție.` : 'Alege cel puțin un capitol.';
+  $('#start').disabled = !p;
+  const seen = Q.filter(x => S.r[x.id] || S.w[x.id]).length, wN = Object.keys(S.w).length;
+  $('#prog').innerHTML = `<div class="stat"><span>Întrebări văzute</span><b>${seen} / ${Q.length}</b></div><div class="stat"><span>De recapitulat</span><b>${wN}</b></div><div class="stat"><span>Fișe cu valori</span><b>${C.length}</b></div>`;
+  $('#wrongN').textContent = wN ? '· ' + wN : '';
+}
+$('#allOn').onclick = () => { S.sel = TOPICS.map(t => t[0]); save(); renderSetup(); };
+$('#allOff').onclick = () => { S.sel = []; save(); renderSetup(); };
+$('#start').onclick = () => { const p = shuffle(pool()); startQuiz(p.slice(0, Math.min(S.n, p.length))); };
+
+/* ---------- quiz ---------- */
+let R = null, qTimer = null;
+function startQuiz(list) {
+  if (!list.length) return;
+  R = { list: list.map(x => ({ x, ord: shuffle([0, 1, 2, 3, 4]) })), i: 0, ok: 0, log: [] };
+  focusAutoStart(); show('quiz'); renderQ();
+}
+function renderQ() {
+  const it = R.list[R.i], x = it.x, multi = x.a.length > 1;
+  it.pick = new Set(); it.done = false; it.left = S.t; it.paused = false;
+  $('#qCount').textContent = `${R.i + 1} / ${R.list.length}`;
+  $('#qScore').textContent = `${R.ok} corecte`;
+  $('#qTag').textContent = tName(x.t);
+  $('#qText').textContent = x.q;
+  $('#qHint').textContent = multi ? 'Selectează toate variantele corecte' : 'Alege o singură variantă';
+  $('#tiles').innerHTML = it.ord.map((o, k) => `<button class="tile" data-o="${o}" aria-pressed="false"><span class="n">${k + 1}</span>${esc(cap(x.o[o]))}</button>`).join('');
+  $$('#tiles .tile').forEach(b => b.onclick = () => pick(+b.dataset.o));
+  $('#fb').classList.add('hide'); $('#next').classList.add('hide');
+  $('#submit').classList.toggle('hide', !multi); $('#submit').disabled = true;
+  $('#tbar').classList.toggle('hide', !S.t); startQTimer();
+}
+function pick(o) {
+  const it = R.list[R.i]; if (it.done) return;
+  if (it.x.a.length === 1) { it.pick = new Set([o]); return answer(); }
+  it.pick.has(o) ? it.pick.delete(o) : it.pick.add(o);
+  $$('#tiles .tile').forEach(b => b.setAttribute('aria-pressed', it.pick.has(+b.dataset.o)));
+  $('#submit').disabled = !it.pick.size;
+}
+$('#submit').onclick = () => answer();
+function answer(timeout) {
+  const it = R.list[R.i], x = it.x; if (it.done) return; it.done = true; stopQTimer();
+  const good = new Set(x.a), hit = [...it.pick].filter(o => good.has(o)).length, wrong = [...it.pick].filter(o => !good.has(o)).length;
+  const ok = hit === good.size && !wrong;
+  if (ok) { R.ok++; S.r[x.id] = (S.r[x.id] || 0) + 1; if (S.w[x.id]) { S.w[x.id].streak = (S.w[x.id].streak || 0) + 1; if (S.w[x.id].streak >= 2) delete S.w[x.id]; } }
+  else { S.w[x.id] = { n: ((S.w[x.id] || {}).n || 0) + 1, streak: 0 }; }
+  save(); R.log.push({ x, ok, pick: [...it.pick] });
+  $$('#tiles .tile').forEach(b => {
+    const o = +b.dataset.o, g = good.has(o), p = it.pick.has(o); b.disabled = true;
+    b.classList.add(g && p ? 'ok' : p ? 'bad' : g ? 'miss' : 'dim');
+    if (g) b.querySelector('.n').textContent = '✓';
+  });
+  const correct = x.a.map(o => it.ord.indexOf(o) + 1).sort().join(', ');
+  $('#fb').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? 'Corect!' : timeout && !it.pick.size ? 'Timpul a expirat.' : x.a.length > 1 ? `Greșit — ai nimerit ${hit} din ${good.size}${wrong ? `, plus ${wrong} în plus` : ''}.` : 'Greșit.'}</b> <span class="mute">Corect: ${correct}.</span>${x.e ? `<div style="margin-top:6px">${esc(x.e)}</div>` : ''}`;
+  $('#fb').classList.remove('hide'); $('#submit').classList.add('hide'); $('#next').classList.remove('hide');
+  $('#next').textContent = R.i + 1 < R.list.length ? 'Următoarea →' : 'Vezi rezultatul →'; $('#next').focus({ preventScroll: true });
+  $('#qScore').textContent = `${R.ok} corecte`;
+}
+$('#next').onclick = () => { if (++R.i < R.list.length) renderQ(); else results(); };
+$('#quit').onclick = () => { stopQTimer(); R && R.log.length ? results() : show('setup'); };
+function startQTimer() {
+  stopQTimer(); const it = R.list[R.i]; if (!S.t) return; const total = S.t;
+  $('#tfill').style.transform = 'scaleX(1)';
+  qTimer = setInterval(() => {
+    if (it.paused || brkOpen()) return;
+    it.left -= .2; $('#tfill').style.transform = `scaleX(${Math.max(0, it.left / total)})`;
+    if (it.left <= 0) answer(true);
+  }, 200);
+}
+function stopQTimer() { clearInterval(qTimer); qTimer = null; }
+document.addEventListener('keydown', e => {
+  if ($('#v-quiz').classList.contains('hide') || brkOpen()) return;
+  const it = R && R.list[R.i]; if (!it) return;
+  if (/^[1-5]$/.test(e.key) && !it.done) pick(it.ord[+e.key - 1]);
+  else if (e.key === 'Enter') { e.preventDefault(); it.done ? $('#next').click() : (it.pick.size && answer()); }
+});
+function results() {
+  stopQTimer(); const n = R.log.length, pct = n ? Math.round(R.ok / n * 100) : 0;
+  $('#rPct').textContent = pct + '%';
+  $('#rTitle').textContent = pct >= 90 ? 'Excelent' : pct >= 70 ? 'Bine, mai e puțin' : 'Mai trecem o dată';
+  $('#rSub').textContent = `${R.ok} din ${n} corecte`;
+  const bad = R.log.filter(l => !l.ok);
+  $('#rRetry').classList.toggle('hide', !bad.length);
+  $('#rList').innerHTML = bad.map(l => `<div class="card"><small class="mute">${esc(tName(l.x.t))}</small><p>${esc(l.x.q)}</p><p class="ans">✓ ${l.x.a.map(o => esc(l.x.o[o])).join(' · ')}</p>${l.x.e ? `<p class="mute">${esc(l.x.e)}</p>` : ''}</div>`).join('');
+  show('res');
+}
+$('#rRetry').onclick = () => startQuiz(shuffle(R.log.filter(l => !l.ok).map(l => l.x)));
+$('#rNew').onclick = () => show('setup');
+
+/* ---------- fișe ---------- */
+let deck = [], di = 0;
+$('#cTopic').innerHTML = `<option value="all">Toate capitolele (${C.length})</option>` + TOPICS.map(([id, n]) => `<option value="${id}">${esc(n)} (${C.filter(c => c.t === id).length})</option>`).join('');
+$('#cTopic').onchange = e => { S.cardsTopic = e.target.value; save(); deck = []; renderCards(); };
+$$('#cMode button').forEach(b => b.onclick = () => { $$('#cMode button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderCards(); });
+function renderCards() {
+  $('#cTopic').value = S.cardsTopic;
+  const list = C.filter(c => S.cardsTopic === 'all' || c.t === S.cardsTopic);
+  const listMode = $('#cMode button[data-v=list]').getAttribute('aria-pressed') === 'true';
+  $('#cFlipBox').classList.toggle('hide', listMode); $('#cListBox').classList.toggle('hide', !listMode);
+  if (listMode) { $('#cTable').innerHTML = list.map(c => `<tr><td>${esc(c.f)}</td><td>${esc(c.b)}</td></tr>`).join(''); return; }
+  if (!deck.length) { deck = shuffle(list); di = 0; }
+  focusAutoStart(); showCard();
+}
+function showCard() {
+  if (di >= deck.length) { deck = []; return renderCards(); }
+  const c = deck[di]; $('#fcard').classList.remove('on');
+  $('#cMeta').textContent = `${tName(c.t)} · ${di + 1}/${deck.length}`;
+  $('#cF').textContent = c.f; setTimeout(() => $('#cB').textContent = c.b, 120);
+}
+const flip = () => $('#fcard').classList.toggle('on');
+$('#fcard').onclick = flip;
+$('#cYes').onclick = () => { di++; showCard(); };
+$('#cNo').onclick = () => { const c = deck[di]; deck.splice(Math.min(deck.length, di + 4), 0, c); di++; showCard(); };
+document.addEventListener('keydown', e => {
+  if ($('#v-cards').classList.contains('hide') || brkOpen() || $('#cFlipBox').classList.contains('hide')) return;
+  if (e.key === ' ') { e.preventDefault(); flip(); } else if (e.key === 'ArrowRight') $('#cYes').click(); else if (e.key === 'ArrowLeft') $('#cNo').click();
+});
+
+/* ---------- greșeli ---------- */
+function renderWrong() {
+  const ids = Object.keys(S.w), qs = Q.filter(x => ids.includes(x.id));
+  $('#wList').innerHTML = qs.length ? TOPICS.map(([id, n]) => { const k = qs.filter(x => x.t === id).length; return k ? `<div class="stat"><span>${esc(n)}</span><b>${k}</b></div>` : ''; }).join('') : '<p class="mute">Nicio greșeală salvată încă. Fă o rundă de grile.</p>';
+  $('#wGo').disabled = !qs.length;
+  $('#wrongN').textContent = qs.length ? '· ' + qs.length : '';
+}
+$('#wGo').onclick = () => { const ids = Object.keys(S.w); startQuiz(shuffle(Q.filter(x => ids.includes(x.id))).slice(0, 40)); };
+$('#wReset').onclick = () => { if ($('#wReset').dataset.sure) { S.w = {}; S.r = {}; save(); delete $('#wReset').dataset.sure; $('#wReset').textContent = 'Șterge tot progresul'; renderWrong(); } else { $('#wReset').dataset.sure = 1; $('#wReset').textContent = 'Sigur? Apasă din nou'; } };
+
+/* ---------- focus & pauze ---------- */
+const PACES = [[25, 5, 15, 'Clasic 25 / 5 (pauză lungă 15)'], [45, 10, 20, 'Lung 45 / 10 (pauză lungă 20)'], [50, 10, 25, '50 / 10 (pauză lungă 25)'], [1, 1, 1, 'Test rapid 1 / 1 minut']];
+const TIPS = ['Ridică-te și întinde-te. Umerii jos, gâtul relaxat.', 'Bea un pahar cu apă.', 'Uită-te pe geam, departe, 20 de secunde.', 'Fă câțiva pași prin cameră.', 'Închide ochii și respiră: 4 s inspir, 6 s expir.', 'Lasă telefonul jos. Pauza e pentru creier, nu pentru feed.', 'Mănâncă ceva mic: un fruct, o mână de nuci.'];
+let F = { ph: 'idle', end: 0, left: 0, run: false, cyc: 0 };
+try { const f = JSON.parse(sessionStorage.getItem(KEY + '-f') || 'null'); if (f) F = f; } catch (e) {}
+const saveF = () => { try { sessionStorage.setItem(KEY + '-f', JSON.stringify(F)); } catch (e) {} };
+const pace = () => PACES[S.pace] || PACES[0];
+const brkOpen = () => !$('#ovBreak').classList.contains('hide') || !$('#ovBack').classList.contains('hide');
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function fStart(ph, min) { F.ph = ph; F.run = true; F.end = Date.now() + min * 60000; saveF(); fTick(); }
+function focusAutoStart() { if (F.ph === 'idle') fStart('focus', pace()[0]); }
+function fTick() {
+  const left = F.run ? (F.end - Date.now()) / 1000 : F.left;
+  $('#fTime').textContent = F.ph === 'idle' ? mmss(pace()[0] * 60) : mmss(left);
+  $('#fPh').textContent = F.ph === 'break' ? 'Pauză' : 'Focus';
+  $('#fToggle').textContent = F.run ? '❚❚' : '▶';
+  $('#focus').classList.toggle('brk', F.ph === 'break');
+  if (F.ph === 'break') $('#bTime').textContent = mmss(left);
+  if (!F.run || left > 0) return;
+  beep();
+  if (F.ph === 'focus') { F.cyc++; const long = F.cyc % 4 === 0; fStart('break', long ? pace()[2] : pace()[1]); openBreak(long); }
+  else { F.ph = 'idle'; F.run = false; saveF(); $('#ovBreak').classList.add('hide'); $('#ovBack').classList.remove('hide'); $('#bBack').focus(); }
+}
+function openBreak(long) { $('#bT').textContent = long ? 'Pauză lungă' : 'Pauză'; $('#bTip').textContent = TIPS[Math.random() * TIPS.length | 0]; $('#ovBreak').classList.remove('hide'); $('#bSkip').focus(); }
+$('#bSkip').onclick = () => { $('#ovBreak').classList.add('hide'); fStart('focus', pace()[0]); };
+$('#bBack').onclick = () => { $('#ovBack').classList.add('hide'); fStart('focus', pace()[0]); };
+$('#fToggle').onclick = () => {
+  if (F.ph === 'idle') return fStart('focus', pace()[0]);
+  if (F.run) { F.left = (F.end - Date.now()) / 1000; F.run = false; } else { F.end = Date.now() + F.left * 1000; F.run = true; }
+  saveF(); fTick();
+};
+$('#fSet').onclick = () => {
+  $('#setOpts').innerHTML = PACES.map((p, i) => `<button data-i="${i}" aria-pressed="${i === S.pace}">${p[3]}</button>`).join('') + `<button data-i="reset">Resetează cronometrul</button>`;
+  $$('#setOpts button').forEach(b => b.onclick = () => { if (b.dataset.i === 'reset') { F = { ph: 'idle', end: 0, left: 0, run: false, cyc: 0 }; saveF(); } else { S.pace = +b.dataset.i; save(); if (F.ph === 'focus') fStart('focus', pace()[0]); } $('#fSet').click(); fTick(); });
+  $('#ovSet').classList.remove('hide');
+};
+$('#setOk').onclick = () => $('#ovSet').classList.add('hide');
+if (F.ph === 'break' && F.run) openBreak(F.cyc % 4 === 0);
+let AC = null;
+document.addEventListener('pointerdown', () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {} }, { once: false, passive: true });
+function beep() { try { if (!AC) return; [0, .25, .5].forEach(t => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.15, AC.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + t + .2); o.connect(g).connect(AC.destination); o.start(AC.currentTime + t); o.stop(AC.currentTime + t + .21); }); } catch (e) {} }
+const fInt = setInterval(fTick, 500);
+
+show('setup'); fTick();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
